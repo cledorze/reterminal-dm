@@ -1,0 +1,14 @@
+--- editbootinstall_rpi.sh.orig	2026-08-19 08:51:16.788284179 +0200
++++ /Users/tofix/Code/reterminal-dm-kiosk/_build/defs/editbootinstall_rpi.sh	2026-08-19 08:47:18.511369800 +0200
+@@ -37,8 +37,8 @@
+ 		w
+ 		y
+ 	EOF
+-dd if=$loopdev of=mbrid.bin bs=1 skip=440 count=4
+-gdisk $loopdev < gdisk.tmp
+-dd of=$loopdev if=mbrid.bin bs=1 seek=440 count=4
++dd if=$diskname of=mbrid.bin bs=1 skip=440 count=4
++gdisk $diskname < gdisk.tmp
++dd of=$diskname if=mbrid.bin bs=1 seek=440 count=4 conv=notrunc
+ rm -f mbrid.bin
+ rm -f gdisk.tmp

@@ -1,0 +1,41 @@
+# Quadlet unit shipped into the EIB image via os-files/.
+# The image itself is preloaded at first boot by kiosk-image-load.service
+# (tar embedded in the raw), so this starts fully air-gapped.
+[Unit]
+Description=GNOME Kiosk (containerized, systemd inside)
+Conflicts=getty@tty1.service
+After=systemd-user-sessions.service
+# compositor selector: cage is the default, `touch /etc/kiosk/use-gnome`
+# + reboot switches to this gnome variant (see bench/README.md).
+# Exclusivity comes from the mirrored conditions ONLY: do NOT add a
+# Conflicts= between the two kiosk units - both being WantedBy
+# multi-user.target, systemd would prune one start job from the boot
+# transaction non-deterministically.
+ConditionPathExists=/etc/kiosk/use-gnome
+
+[Container]
+Image=registry.example.com/kiosk-gnome:arm64
+AutoUpdate=registry
+AddDevice=/dev/dri
+AddDevice=/dev/input
+AddDevice=/dev/tty0
+AddDevice=/dev/tty1
+Volume=/run/udev:/run/udev:ro
+# kiosk URL lives on the host, editable without touching the image
+Volume=/etc/kiosk/kiosk.env:/etc/kiosk/kiosk.env:ro
+SecurityLabelDisable=true
+AddCapability=SYS_TTY_CONFIG
+# --systemd=always: the image boots systemd (logind session for mutter)
+# --shm-size: chromium crashes with the podman 64M default
+PodmanArgs=--systemd=always --shm-size=512m
+
+[Service]
+# First boot: import the image tar embedded in the raw by EIB (os-files),
+# then drop it. Later boots skip (file gone). Generous timeout for the load.
+ExecStartPre=/bin/sh -c 'if [ -f /var/lib/kiosk-images/kiosk-gnome.tar ]; then podman load -i /var/lib/kiosk-images/kiosk-gnome.tar && rm -f /var/lib/kiosk-images/kiosk-gnome.tar; fi'
+TimeoutStartSec=300
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

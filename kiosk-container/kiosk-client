@@ -1,0 +1,32 @@
+#!/bin/sh
+# Kiosk client launched by cage (WAYLAND_DISPLAY is set by the compositor).
+# Starts wayvnc against the live output, then the browser.
+
+# wayvnc refuses auth without TLS: ephemeral self-signed cert per start.
+# No KIOSK_VNC_PASSWORD in the env -> no VNC server at all (fail closed).
+if [ -n "${KIOSK_VNC_PASSWORD}" ]; then
+    mkdir -p /run/wayvnc
+    openssl req -x509 -newkey rsa:2048 -keyout /run/wayvnc/key.pem \
+        -out /run/wayvnc/cert.pem -days 3650 -nodes -subj "/CN=kiosk" \
+        >/dev/null 2>&1
+    cat > /run/wayvnc/config <<EOF
+address=0.0.0.0
+port=5900
+enable_auth=true
+username=${KIOSK_VNC_USER:-support}
+password=${KIOSK_VNC_PASSWORD}
+private_key_file=/run/wayvnc/key.pem
+certificate_file=/run/wayvnc/cert.pem
+EOF
+    chmod 600 /run/wayvnc/config
+    wayvnc --config /run/wayvnc/config &
+fi
+
+# --no-sandbox: the container runs as root (required for seatd/DRM); chromium
+# cannot start its sandbox as root.
+exec chromium \
+    --kiosk \
+    --no-sandbox \
+    --ozone-platform=wayland \
+    --no-first-run \
+    "${KIOSK_URL:-https://www.suse.com}"

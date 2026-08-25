@@ -1,0 +1,35 @@
+# EIB definition for the kiosk image. Base = the kiwi RaspberryPi profile
+# output. The kiosk container is embedded as a tar (podman save) so first
+# boot needs no network; build.sh puts it in os-files/var/lib/kiosk-images/.
+apiVersion: 1.3
+image:
+  imageType: raw
+  arch: aarch64
+  baseImage: SL-Micro.aarch64-6.2-RaspberryPi.raw
+  outputImageName: kiosk-rpi.raw
+
+operatingSystem:
+  rawConfiguration:
+    # must fit OS + the embedded container tars, expands to the full media
+    # at first boot anyway
+    diskSize: 12G
+  systemd:
+    # careful: do NOT 'enable' units shipped via os-files here, EIB's
+    # combustion script runs before the os-files overlay lands and aborts on
+    # the missing unit. The tar import runs as ExecStartPre of the quadlet.
+    disable:
+      - getty@tty1   # tty1 belongs to the kiosk
+  time:
+    timezone: Europe/Paris
+    ntp:
+      forceWait: true
+      pools:
+        - fr.pool.ntp.org
+  keymap: fr
+  users:
+    - username: root
+      createHomeDir: true
+      # openssl passwd -6
+      encryptedPassword: CHANGEME
+      sshKeys:
+        - CHANGEME ssh public key

@@ -1,0 +1,9 @@
+_build/
+out/
+seeed-src/
+base-images/
+zypp/
+os-files/var/lib/kiosk-images/
+*.raw
+*.dtbo
+*.ko

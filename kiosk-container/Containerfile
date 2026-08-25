@@ -1,0 +1,26 @@
+FROM registry.opensuse.org/opensuse/tumbleweed:latest
+
+# Fork of lab-pro/kiosk-cage cage-container, aarch64 + remote viewing:
+# cage: Wayland kiosk compositor (openSUSE:Factory)
+# seatd: seat management inside the container (no logind session available)
+# xwayland: on-demand X server for X11-only clients (cage aborts if missing)
+# dejavu-fonts: fontconfig must match at least one font or GUI clients die
+# chromium: the kiosk client
+# foot: tiny terminal kept as debug client
+# wayvnc: VNC server attached to the LIVE cage output (wlroots screencopy),
+#         the "real display, not a new session" behavior the Omnicell case
+#         required on X11 (x0vncserver-style). Auth needs TLS: openssl
+#         generates an ephemeral self-signed cert at startup.
+RUN zypper -n --gpg-auto-import-keys refresh && \
+    zypper -n install --no-recommends cage seatd xwayland dejavu-fonts \
+        chromium foot wayvnc openssl && \
+    zypper -n clean -a
+
+COPY kiosk-client /usr/local/bin/kiosk-client
+RUN chmod +x /usr/local/bin/kiosk-client
+
+# Pitfall: seatd-launch's getopt swallows the first "--", so do NOT pass the
+# client command with flags through the Quadlet Exec (cage would parse them).
+# The client lives in /usr/local/bin/kiosk-client; configure it via env
+# (KIOSK_URL, KIOSK_VNC_USER, KIOSK_VNC_PASSWORD).
+ENTRYPOINT ["seatd-launch", "cage", "--", "/usr/local/bin/kiosk-client"]
